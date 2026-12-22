@@ -1176,11 +1176,13 @@
         <p class="coming-soon">Online scheduling coming soon</p>
         <div class="a11y-note">
           <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M4 9.5c2.7.8 5.3 1.2 8 1.2s5.3-.4 8-1.2M12 10.7V15m0 0l-3 6m3-6l3 6"/></svg> Accessibility and contact preferences</h2>
-          <p>If you are deaf or hard of hearing, blind or have low vision, or need an interpreter or another accommodation for your visit, tell us in the form: choose how we should contact you (phone call, text message, or email) and note any accommodation you need. In this draft the form prepares a summary for you to share with our office; it does not send it yet, so please share the summary with us or call so nothing is missed. You can also call us at <a href="tel:+12108244581" style="font-weight:800">210-824-4581</a>. Read our <a href="#/accessibility" style="font-weight:800">accessibility statement</a>.</p>
+          <p>If you are deaf or hard of hearing, blind or have low vision, or need an interpreter or another accommodation for your visit, tell us in the form: choose how we should contact you (phone call, text message, or email) and note any accommodation you need. When you submit the form, your request is sent to our office and we will follow up using your preferred contact method. You can also call us at <a href="tel:+12108244581" style="font-weight:800">210-824-4581</a>. Read our <a href="#/accessibility" style="font-weight:800">accessibility statement</a>.</p>
         </div>
       </div>
       <div>
-        <form class="request" id="requestForm" novalidate aria-describedby="formIntro">
+        <form class="request" id="requestForm" name="appointment-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate aria-describedby="formIntro">
+          <input type="hidden" name="form-name" value="appointment-request" />
+          <p hidden><label>Do not fill this out: <input name="bot-field" /></label></p>
           <p class="form-required-note" id="formIntro">Fields marked <strong>(required)</strong> must be completed. Everything else is optional, including how we contact you and any accommodation you need.</p>
           <div class="form-grid">
             <div class="field">
@@ -1261,12 +1263,12 @@
             </div>
           </div>
           <div class="form-error" id="formError" tabindex="-1" role="group" aria-label="Please fix the following"></div>
-          <button class="btn btn-primary" type="submit">Prepare My Request</button>
-          <p class="form-fineprint">This form prepares a summary for you to share with our office, or call us at <a href="tel:+12108244581" style="font-weight:800">210-824-4581</a>. It does not send or book anything yet, and your appointment is confirmed only once our office follows up.</p>
+          <button class="btn btn-primary" type="submit" id="submitBtn">Send My Request</button>
+          <p class="form-fineprint">Submitting sends your request to our office. This is a request, not a confirmed appointment; your visit is confirmed only once our office follows up. Prefer to talk? Call <a href="tel:+12108244581" style="font-weight:800">210-824-4581</a>.</p>
           <div class="summary" id="summary" aria-live="polite">
             <h2 tabindex="-1" id="summaryTitle">Your appointment request</h2>
             <pre id="summaryText"></pre>
-            <p>Copy this summary and share it with our office, or keep it handy for when online scheduling opens. Remember, this is a request, not a confirmed appointment.</p>
+            <p id="summaryNote">Your request has been sent to our office. Remember, this is a request, not a confirmed appointment; we will follow up to confirm.</p>
             <button class="btn btn-ghost" type="button" id="copyBtn">Copy Request Summary</button>
             <span class="visually-hidden" role="status" id="copyStatus"></span>
           </div>
@@ -1585,7 +1587,7 @@
     });
   });
 
-  /* Appointment request form: builds a summary, sends nothing */
+  /* Appointment request form: sends via Netlify Forms, shows summary */
   var form = document.getElementById("requestForm");
   var errorBox = document.getElementById("formError");
   var summary = document.getElementById("summary");
@@ -1686,6 +1688,32 @@
     if (accommodation) lines.push("Accessibility accommodation: " + accommodation);
     if (notes) lines.push("Notes: " + notes);
     summaryText.textContent = lines.join("\n");
+    var submitBtn = document.getElementById("submitBtn");
+    var summaryNote = document.getElementById("summaryNote");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending...";
+    var payload = new URLSearchParams();
+    payload.append("form-name", "appointment-request");
+    payload.append("name", name);
+    payload.append("phone", phone);
+    payload.append("email", email);
+    payload.append("contact", contact);
+    payload.append("date", pretty);
+    payload.append("time", time);
+    payload.append("reason", reasonVal);
+    payload.append("accommodation", accommodation);
+    payload.append("notes", notes);
+    fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: payload.toString()})
+      .then(function(res){
+        if (!res.ok) throw new Error("send failed");
+        summaryNote.textContent = "Your request has been sent to our office. Remember, this is a request, not a confirmed appointment; we will follow up to confirm.";
+        submitBtn.textContent = "Request Sent";
+      })
+      .catch(function(){
+        summaryNote.textContent = "We could not send your request just now. Please copy the summary below and share it with our office, or call 210-824-4581 so nothing is missed.";
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Send My Request";
+      });
     summary.classList.add("show");
     document.getElementById("summaryTitle").focus({preventScroll:true});
     summary.scrollIntoView({behavior: reduceMotion ? "auto" : "smooth", block:"center"});
